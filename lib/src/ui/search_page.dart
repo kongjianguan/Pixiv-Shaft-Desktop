@@ -9,6 +9,7 @@ import 'package:pixiv_shaft/src/rust/api/search.dart';
 import 'package:pixiv_shaft/src/rust/api/store.dart';
 import 'package:pixiv_shaft/src/rust/api/user.dart';
 import 'package:pixiv_shaft/src/settings/app_settings.dart';
+import 'package:pixiv_shaft/src/settings/content_filter.dart';
 import 'package:pixiv_shaft/src/ui/illust_detail_page.dart';
 import 'package:pixiv_shaft/src/ui/novel_pages.dart';
 import 'package:pixiv_shaft/src/ui/search_filter_sheet.dart';
@@ -324,7 +325,6 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
       'search_target': filter['search_target'] ?? 'partial_match_for_tags',
       'merge_plain_keyword_results': 'true',
       'include_translated_tag_results': 'true',
-      'search_ai_type': filter['_ai'] == 'exclude' ? '0' : '1',
     };
     for (final entry in filter.entries) {
       if (!entry.key.startsWith('_')) params[entry.key] = entry.value;
@@ -356,13 +356,10 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
     return Uri(path: prefix, queryParameters: params).toString();
   }
 
-  bool _visible(int xRestrict, int aiType, Map<String, String> filter) {
+  bool _visible(int xRestrict, Map<String, String> filter) {
     final r18 = AppSettings.instance.showR18 ? (filter['_r18'] ?? 'all') : 'safe';
     if (r18 == 'safe' && xRestrict > 0) return false;
     if (r18 == 'only' && xRestrict <= 0) return false;
-    final ai = filter['_ai'] ?? 'all';
-    if (ai == 'exclude' && aiType == 2) return false;
-    if (ai == 'only' && aiType != 2) return false;
     return true;
   }
 
@@ -657,14 +654,18 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
         loadFirst: () async {
           final page = await fetchIllustPage(path: _searchPath('illust', filter));
           return (
-            items: page.illusts.where((item) => _visible(item.xRestrict, item.aiType, filter)).toList(),
+            items: applyContentFilter(
+              page.illusts.where((item) => _visible(item.xRestrict, filter)).toList(),
+            ),
             nextUrl: page.nextUrl,
           );
         },
         loadNext: (nextUrl) async {
           final page = await fetchNextIllustPage(nextUrl: nextUrl);
           return (
-            items: page.illusts.where((item) => _visible(item.xRestrict, item.aiType, filter)).toList(),
+            items: applyContentFilter(
+              page.illusts.where((item) => _visible(item.xRestrict, filter)).toList(),
+            ),
             nextUrl: page.nextUrl,
           );
         },
@@ -682,14 +683,18 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
         loadFirst: () async {
           final page = await fetchNovelPage(path: _searchPath('novel', filter));
           return (
-            items: page.novels.where((item) => _visible(item.xRestrict, item.aiType, filter)).toList(),
+            items: applyContentFilter(
+              page.novels.where((item) => _visible(item.xRestrict, filter)).toList(),
+            ),
             nextUrl: page.nextUrl,
           );
         },
         loadNext: (nextUrl) async {
           final page = await fetchNextNovelPage(nextUrl: nextUrl);
           return (
-            items: page.novels.where((item) => _visible(item.xRestrict, item.aiType, filter)).toList(),
+            items: applyContentFilter(
+              page.novels.where((item) => _visible(item.xRestrict, filter)).toList(),
+            ),
             nextUrl: page.nextUrl,
           );
         },
@@ -774,14 +779,22 @@ class _PagedSearchListState<T> extends State<_PagedSearchList<T>> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    AppSettings.instance.addListener(_onSettingsChanged);
     _loadFirst();
   }
 
   @override
   void dispose() {
+    AppSettings.instance.removeListener(_onSettingsChanged);
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _checkNext();
   }
 
   void _onScroll() {
@@ -842,7 +855,7 @@ class _PagedSearchListState<T> extends State<_PagedSearchList<T>> {
   void _checkNext() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _nextUrl.isEmpty || _loadingMore) return;
-      if (_items.isEmpty ||
+      if (applyContentFilter(_items).isEmpty ||
           (_scroll.hasClients && _scroll.position.maxScrollExtent <= 400)) {
         _loadMore();
       }
@@ -851,19 +864,20 @@ class _PagedSearchListState<T> extends State<_PagedSearchList<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final visible = applyContentFilter(_items);
     if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_items.isEmpty && _error != null) {
+    if (visible.isEmpty && _error != null) {
       return Center(
         child: TextButton(onPressed: _loadFirst, child: Text('搜索失败：$_error，重试')),
       );
     }
-    if (_items.isEmpty) return Center(child: Text(widget.emptyLabel));
+    if (visible.isEmpty) return Center(child: Text(widget.emptyLabel));
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.all(10),
-      itemCount: _items.length + 1,
+      itemCount: visible.length + 1,
       itemBuilder: (context, index) {
-        if (index < _items.length) return widget.itemBuilder(context, _items[index]);
+        if (index < visible.length) return widget.itemBuilder(context, visible[index]);
         if (_error != null) {
           return TextButton(onPressed: _loadMore, child: Text('加载更多失败：$_error，重试'));
         }

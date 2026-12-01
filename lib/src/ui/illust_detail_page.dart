@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:pixiv_shaft/src/rust/api/illust.dart';
 import 'package:pixiv_shaft/src/rust/api/store.dart';
+import 'package:pixiv_shaft/src/settings/content_filter.dart';
 import 'package:pixiv_shaft/src/ui/comments_section.dart';
 import 'package:pixiv_shaft/src/ui/user_page.dart';
 import 'package:pixiv_shaft/src/ui/widgets/illust_card.dart';
@@ -231,7 +232,7 @@ class _RelatedStripState extends State<_RelatedStrip> {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-          final related = snapshot.data ?? const <IllustSummary>[];
+          final related = applyContentFilter(snapshot.data ?? const <IllustSummary>[]);
           if (related.isEmpty) {
             return const Align(
               alignment: Alignment.centerLeft,

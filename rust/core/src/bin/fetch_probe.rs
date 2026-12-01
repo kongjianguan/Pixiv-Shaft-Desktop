@@ -62,7 +62,7 @@ fn report(label: &str, result: &Result<Vec<u8>, String>) {
 }
 
 async fn fetch_with_sni(url: &str, enable_sni: bool) -> Result<Vec<u8>, String> {
-    let response = pixiv_core::image::image_client(enable_sni)
+    let response = pixiv_core::image::image_client(!enable_sni, false)
         .get(url)
         .send()
         .await

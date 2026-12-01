@@ -9,25 +9,18 @@ use crate::db;
 fn default_of(key: &str) -> Option<String> {
     let value = match key {
         "isDirectConnect" => "true",
-        "isUseSecureDns" => "false",
-        "imageHostMode" => "0",
-        "customImageHost" => "",
+        "useProxy" => "false",
+        "blockAi" => "false",
         "saveBrowseHistory" => "true",
         "isShowR18" => "false",
         "themeMode" => "system",
         "themeColorIndex" => "0",
         "workFeedMaxColumnWidthDp" => "360",
         "workFeedMaxColumns" => "4",
-        "workFeedMinColumnWidthDp" => "280",
         "workTitleMaxLines" => "1",
         "novelFeedMaxColumnWidthDp" => "360",
         "novelFeedMaxColumns" => "4",
-        "novelFeedMinColumnWidthDp" => "280",
         "novelTitleMaxLines" => "2",
-        "readerFontSizeSp" => "18",
-        "readerLineSpacing" => "1.5",
-        "readerParagraphSpacingDp" => "12",
-        "readerTheme" => "light",
         "illustFileNameTemplate" => "{illustId}_p{pageIndex}",
         "ugoiraFileNameTemplate" => "{illustId}",
         "novelFileNameTemplate" => "{novelId}_{novelTitle}",
@@ -111,4 +104,3 @@ pub fn reset(key: &str) -> Result<(), String> {
         Ok(())
     })
 }
-

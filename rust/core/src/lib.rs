@@ -12,6 +12,8 @@ pub mod ech;
 pub mod history;
 pub mod image;
 pub mod keychain;
+pub mod plain;
+pub mod proxy;
 pub mod quic;
 pub mod session;
 pub mod settings;

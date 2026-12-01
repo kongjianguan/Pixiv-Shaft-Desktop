@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pixiv_shaft/src/rust/api/novel.dart';
 import 'package:pixiv_shaft/src/settings/app_settings.dart';
+import 'package:pixiv_shaft/src/settings/content_filter.dart';
 import 'package:pixiv_shaft/src/ui/user_page.dart';
 import 'package:pixiv_shaft/src/ui/widgets/illust_card.dart';
 import 'package:pixiv_shaft/src/ui/widgets/layout.dart';
@@ -22,7 +23,8 @@ class NovelGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (novels.isEmpty) {
+    final visible = applyContentFilter(novels);
+    if (visible.isEmpty) {
       return Center(child: Text(emptyLabel));
     }
     final settings = AppSettings.instance;
@@ -40,11 +42,11 @@ class NovelGrid extends StatelessWidget {
           mainAxisSpacing: 12,
           childAspectRatio: 0.62,
         ),
-        itemCount: novels.length,
+        itemCount: visible.length,
         itemBuilder: (context, index) => NovelCard(
-          novel: novels[index],
+          novel: visible[index],
           titleMaxLines: settings.novelTitleMaxLines,
-          onTap: () => onOpen(novels[index]),
+          onTap: () => onOpen(visible[index]),
         ),
       ),
     );

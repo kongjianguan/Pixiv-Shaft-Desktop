@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pixiv_shaft/src/rust/api/store.dart';
 
-/// 主题色候选。与现有版本的 `themeColorIndex` 一一对应。
+/// 主题色候选。与现有版本的 themeColorIndex 一一对应。
 const themeSeedColors = <Color>[
   Color(0xFF0096FA),
   Color(0xFF7B61FF),
@@ -15,11 +15,6 @@ const themeSeedColors = <Color>[
   Color(0xFF455A64),
 ];
 
-/// 界面用到的设置。启动时从 SQLite 读出，改动后立即写回并通知界面重建。
-///
-/// 只包含新版本真正会用的项。现有版本里那些控制传输通路选择的开关
-/// （直连、加密 DNS、图片源）在新版本里没有对应物：通路固定为 ECH 优先、
-/// 失败回退 QUIC，图片地址固定，因此不在这里保留。
 class AppSettings extends ChangeNotifier {
   static final AppSettings instance = AppSettings._();
   AppSettings._();
@@ -27,7 +22,12 @@ class AppSettings extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   int themeColorIndex = 0;
   bool saveBrowseHistory = true;
+
   bool showR18 = false;
+  bool blockAi = false;
+
+  bool directConnect = true;
+  bool useProxy = false;
 
   double workMaxColumnWidth = 360;
   int workMaxColumns = 4;
@@ -36,11 +36,6 @@ class AppSettings extends ChangeNotifier {
   double novelMaxColumnWidth = 360;
   int novelMaxColumns = 4;
   int novelTitleMaxLines = 2;
-
-  int readerFontSize = 18;
-  double readerLineSpacing = 1.5;
-  int readerParagraphSpacing = 12;
-  String readerTheme = 'light';
 
   String downloadRootPath = '';
   String illustFileNameTemplate = '{illustId}_p{pageIndex}';
@@ -61,7 +56,12 @@ class AppSettings extends ChangeNotifier {
     themeMode = _modeOf(await setting(key: 'themeMode'));
     themeColorIndex = await _intSetting('themeColorIndex');
     saveBrowseHistory = await _boolSetting('saveBrowseHistory');
+
     showR18 = await _boolSetting('isShowR18');
+    blockAi = await _boolSetting('blockAi');
+
+    directConnect = await _boolSetting('isDirectConnect');
+    useProxy = await _boolSetting('useProxy');
 
     workMaxColumnWidth = (await _intSetting('workFeedMaxColumnWidthDp')).toDouble();
     workMaxColumns = await _intSetting('workFeedMaxColumns');
@@ -70,11 +70,6 @@ class AppSettings extends ChangeNotifier {
     novelMaxColumnWidth = (await _intSetting('novelFeedMaxColumnWidthDp')).toDouble();
     novelMaxColumns = await _intSetting('novelFeedMaxColumns');
     novelTitleMaxLines = await _intSetting('novelTitleMaxLines');
-
-    readerFontSize = await _intSetting('readerFontSizeSp');
-    readerLineSpacing = double.tryParse(await setting(key: 'readerLineSpacing')) ?? 1.5;
-    readerParagraphSpacing = await _intSetting('readerParagraphSpacingDp');
-    readerTheme = await setting(key: 'readerTheme');
 
     downloadRootPath = await setting(key: 'downloadRootPath');
     illustFileNameTemplate = await setting(key: 'illustFileNameTemplate');
@@ -92,19 +87,37 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> setThemeColorIndex(int value) async {
     themeColorIndex = value;
-    await setSetting(key: 'themeColorIndex', value: '$value');
+    await setSetting(key: 'themeColorIndex', value: value.toString());
     notifyListeners();
   }
 
   Future<void> setSaveBrowseHistory(bool value) async {
     saveBrowseHistory = value;
-    await setSetting(key: 'saveBrowseHistory', value: '$value');
+    await setSetting(key: 'saveBrowseHistory', value: value.toString());
     notifyListeners();
   }
 
   Future<void> setShowR18(bool value) async {
     showR18 = value;
-    await setSetting(key: 'isShowR18', value: '$value');
+    await setSetting(key: 'isShowR18', value: value.toString());
+    notifyListeners();
+  }
+
+  Future<void> setBlockAi(bool value) async {
+    blockAi = value;
+    await setSetting(key: 'blockAi', value: value.toString());
+    notifyListeners();
+  }
+
+  Future<void> setDirectConnect(bool value) async {
+    directConnect = value;
+    await setSetting(key: 'isDirectConnect', value: value.toString());
+    notifyListeners();
+  }
+
+  Future<void> setUseProxy(bool value) async {
+    useProxy = value;
+    await setSetting(key: 'useProxy', value: value.toString());
     notifyListeners();
   }
 
@@ -115,15 +128,18 @@ class AppSettings extends ChangeNotifier {
   }) async {
     if (maxColumnWidth != null) {
       workMaxColumnWidth = maxColumnWidth;
-      await setSetting(key: 'workFeedMaxColumnWidthDp', value: '${maxColumnWidth.round()}');
+      await setSetting(
+        key: 'workFeedMaxColumnWidthDp',
+        value: maxColumnWidth.round().toString(),
+      );
     }
     if (maxColumns != null) {
       workMaxColumns = maxColumns;
-      await setSetting(key: 'workFeedMaxColumns', value: '$maxColumns');
+      await setSetting(key: 'workFeedMaxColumns', value: maxColumns.toString());
     }
     if (titleMaxLines != null) {
       workTitleMaxLines = titleMaxLines;
-      await setSetting(key: 'workTitleMaxLines', value: '$titleMaxLines');
+      await setSetting(key: 'workTitleMaxLines', value: titleMaxLines.toString());
     }
     notifyListeners();
   }
@@ -137,16 +153,16 @@ class AppSettings extends ChangeNotifier {
       novelMaxColumnWidth = maxColumnWidth;
       await setSetting(
         key: 'novelFeedMaxColumnWidthDp',
-        value: '${maxColumnWidth.round()}',
+        value: maxColumnWidth.round().toString(),
       );
     }
     if (maxColumns != null) {
       novelMaxColumns = maxColumns;
-      await setSetting(key: 'novelFeedMaxColumns', value: '$maxColumns');
+      await setSetting(key: 'novelFeedMaxColumns', value: maxColumns.toString());
     }
     if (titleMaxLines != null) {
       novelTitleMaxLines = titleMaxLines;
-      await setSetting(key: 'novelTitleMaxLines', value: '$titleMaxLines');
+      await setSetting(key: 'novelTitleMaxLines', value: titleMaxLines.toString());
     }
     notifyListeners();
   }

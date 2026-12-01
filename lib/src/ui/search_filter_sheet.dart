@@ -179,18 +179,14 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                       for (final language in languages)
                         (language.value, language.label),
                     ], defaultValue: 'none'),
-                  _section(AppSettings.instance.showR18 ? 'AI 与 R-18' : 'AI'),
-                  _choices('_ai', const [
-                    ('all', '全部作品'),
-                    ('exclude', '屏蔽 AI'),
-                    ('only', '仅 AI'),
-                  ], defaultValue: 'all'),
-                  if (AppSettings.instance.showR18)
+                  if (AppSettings.instance.showR18) ...[
+                    _section('R-18'),
                     _choices('_r18', const [
                       ('all', '全部'),
                       ('safe', '仅全年龄'),
                       ('only', '仅 R-18'),
                     ], defaultValue: 'all'),
+                  ],
                   if (isNovel) ...[
                     _section('小说类型'),
                     if (options == null || options.genres.isEmpty)

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:pixiv_shaft/src/settings/app_settings.dart';
+import 'package:pixiv_shaft/src/settings/content_filter.dart';
 import 'package:pixiv_shaft/src/ui/widgets/layout.dart';
 
 /// 一页数据：条目加下一页游标。
 typedef FeedPage<T> = ({List<T> items, String nextUrl});
 
-/// 分页网格。滚到底部时自动取下一页，与现有版本的列表行为一致。
 class PagedGrid<T> extends StatefulWidget {
   const PagedGrid({
     super.key,
@@ -43,14 +43,22 @@ class PagedGridState<T> extends State<PagedGrid<T>> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    AppSettings.instance.addListener(_onSettingsChanged);
     reload();
   }
 
   @override
   void dispose() {
+    AppSettings.instance.removeListener(_onSettingsChanged);
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _checkLoadMoreAfterLayout();
   }
 
   void _onScroll() {
@@ -114,7 +122,7 @@ class PagedGridState<T> extends State<PagedGrid<T>> {
   void _checkLoadMoreAfterLayout() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_items.isEmpty && _nextUrl.isNotEmpty) {
+      if (applyContentFilter(_items).isEmpty && _nextUrl.isNotEmpty) {
         _loadMore();
         return;
       }
@@ -127,6 +135,8 @@ class PagedGridState<T> extends State<PagedGrid<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final settings = AppSettings.instance;
+    final visible = applyContentFilter(_items);
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -145,30 +155,29 @@ class PagedGridState<T> extends State<PagedGrid<T>> {
         ),
       );
     }
-    if (_items.isEmpty) {
+    if (visible.isEmpty) {
+      if (_nextUrl.isNotEmpty) {
+        return const Center(child: CircularProgressIndicator());
+      }
       return Center(child: Text(widget.emptyLabel));
     }
     if (widget.masonry) {
-      final settings = AppSettings.instance;
-      return AnimatedBuilder(
-        animation: settings,
-        builder: (context, _) => LayoutBuilder(
-          builder: (context, constraints) => MasonryGridView.builder(
-            controller: _scroll,
-            padding: widget.padding,
-            gridDelegate: SliverSimpleGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: responsiveColumns(
-                constraints.maxWidth,
-                settings.workMaxColumnWidth,
-                settings.workMaxColumns,
-              ),
+      return LayoutBuilder(
+        builder: (context, constraints) => MasonryGridView.builder(
+          controller: _scroll,
+          padding: widget.padding,
+          gridDelegate: SliverSimpleGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: responsiveColumns(
+              constraints.maxWidth,
+              settings.workMaxColumnWidth,
+              settings.workMaxColumns,
             ),
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
-            itemCount: _items.length,
-            itemBuilder: (context, index) =>
-                widget.itemBuilder(context, _items[index], index),
           ),
+          mainAxisSpacing: 4,
+          crossAxisSpacing: 4,
+          itemCount: visible.length,
+          itemBuilder: (context, index) =>
+              widget.itemBuilder(context, visible[index], index),
         ),
       );
     }
@@ -176,8 +185,8 @@ class PagedGridState<T> extends State<PagedGrid<T>> {
       controller: _scroll,
       padding: widget.padding,
       gridDelegate: widget.delegate!,
-      itemCount: _items.length,
-      itemBuilder: (context, index) => widget.itemBuilder(context, _items[index], index),
+      itemCount: visible.length,
+      itemBuilder: (context, index) => widget.itemBuilder(context, visible[index], index),
     );
   }
 }
